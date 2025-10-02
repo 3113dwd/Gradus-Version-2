@@ -1,0 +1,492 @@
+import hashlib
+import tkinter as tk
+from tkinter import ttk, messagebox, scrolledtext
+
+#User class to store credentials and user data
+#Hashlib is imported to be able to do the Username, Password hashing
+class User:
+    def __init__(self, username, password):
+        self.username = username
+        self.password_hash = self._hash_password(password)
+        self.grade_tracker = GradeTracker()
+        self.career_planner = CareerPlanner()
+    
+    def _hash_password(self, password):
+        """Securely hash password using SHA-256"""
+        return hashlib.sha256(password.encode()).hexdigest()
+    
+    def verify_password(self, password):
+        """Verify password against stored hash"""
+        return self.password_hash == self._hash_password(password)
+
+
+#GradeTracker class to manage NCEA standards and grades
+class GradeTracker:
+    def __init__(self):
+        self.standards = []  #List of dictionaries to store standards
+
+    def add_standard(self, title, level, credits, grade):
+        """Add a new standard to the tracker"""
+        self.standards.append({
+            "title": title,
+            "level": level,
+            "credits": credits,
+            "grade": grade.upper()
+        })
+
+    def total_credits(self, level=None):
+        """Calculate total credits, optionally filtered by level"""
+        return sum(s["credits"] for s in self.standards if level is None or s["level"] == level)
+
+    def credits_by_grade(self):
+        """Calculate credits by grade type (E, M, A, N)"""
+        result = {"E": 0, "M": 0, "A": 0, "N": 0}
+        for s in self.standards:
+            grade = s["grade"]
+            if grade in result:
+                result[grade] += s["credits"]
+        return result
+
+    def get_summary(self):
+        """Return all standards for display"""
+        return self.standards
+
+
+#Class of CareerPlanner, this allows to plan the career
+class CareerPlanner:
+    def __init__(self):
+        self.interests = []
+        self.careers = []
+
+    def add_interest(self, interest):
+        """Add an interest to the user's profile"""
+        self.interests.append(interest.lower())
+
+    #This is the recommendation from detecting keywords in interests
+    def recommend_careers(self):
+        """Generate career recommendations based on user interests"""
+        self.careers = []  # This will allow it to reset each time
+        if "math" in self.interests or "physics" in self.interests:
+            self.careers.append("Engineer")
+        if "biology" in self.interests or "chemistry" in self.interests:
+            self.careers.append("Doctor or Health Sciences")
+        if "english" in self.interests or "history" in self.interests:
+            self.careers.append("Lawyer or Writer")
+        if not self.careers:
+            self.careers.append("Explore more interests to unlock career suggestions")
+        return self.careers
+
+
+#Frost, the chatbot for career consulting
+class Frost:
+    def __init__(self):
+        self.knowledge_base = {
+            "engineering": "Engineering requires strong performance in Level 2 and 3 Maths, Calculus and Physics. Aim for Merit or Excellence. Additionally, Frost advice you to pass all your Physics externals including Waves, Mechanics and Electricity",
+            "medicine": "To study medicine in NZ, you'll need Biology, Chemistry, and high Excellence credits. The rank score at UOA is 280 which means that you will need 40E and 40M from your best 80 credits",
+            "law": "Law prefers students with strong reading, writing, and reasoning skills. Excellence in English helps.",
+            "architecture": "Architecture combines creativity and science. Good grades in Graphics, Math, and Physics are recommended.",
+            "computer science": "Strong performance in Math and Digital Tech is helpful. Aim for Merit or higher at Level 2 and 3.",
+        }
+
+    def answer(self, question):
+        """Answer career questions based on knowledge base"""
+        question = question.lower()
+        for keyword in self.knowledge_base:
+            if keyword in question:
+                return self.knowledge_base[keyword]
+        return "Frost doesn't know the answer to that yet. Try rephrasing your question!"
+
+
+#Main Gradus app for the interface and the login details
+class GradusAppGUI:
+    def __init__(self):
+        #Create main application window
+        self.root = tk.Tk()
+        self.root.title("Gradus - The Planner for the future")
+        self.root.geometry("600x500")
+        
+        #Initialize application data
+        self.users = {}
+        self.current_user = None
+        self.frost = Frost()
+        
+        #Create sample user for demonstration
+        self._create_sample_user()
+        
+        #Setup GUI starting with login frame
+        self.setup_login_frame()
+        
+    def _create_sample_user(self):
+        """Create a sample user for demonstration"""
+        sample_user = User("sample", "student123")
+        sample_user.grade_tracker.add_standard("Physics 2.4 - Mechanics", 2, 6, "E")
+        sample_user.grade_tracker.add_standard("English 2.1 - Writing", 2, 4, "M")
+        sample_user.grade_tracker.add_standard("Math 2.3 - Algebra", 2, 5, "A")
+        sample_user.career_planner.add_interest("math")
+        sample_user.career_planner.add_interest("physics")
+        self.users["sample"] = sample_user
+    
+    def setup_login_frame(self):
+        """Setup the login/registration frame"""
+        self.clear_window()
+        
+        #Title
+        title_label = ttk.Label(self.root, text="Gradus - The Planner for the future", 
+                               font=("Arial", 16, "bold"))
+        title_label.pack(pady=20)
+        
+        #Login Frame
+        login_frame = ttk.LabelFrame(self.root, text="Login", padding=10)
+        login_frame.pack(pady=10, padx=20, fill="x")
+        
+        #Username field
+        ttk.Label(login_frame, text="Username:").grid(row=0, column=0, sticky="w", pady=5)
+        self.username_entry = ttk.Entry(login_frame, width=30)
+        self.username_entry.grid(row=0, column=1, pady=5, padx=5)
+        self.username_entry.insert(0, "sample")  # Pre-fill sample username
+        
+        #Password field
+        ttk.Label(login_frame, text="Password:").grid(row=1, column=0, sticky="w", pady=5)
+        self.password_entry = ttk.Entry(login_frame, width=30, show="*")
+        self.password_entry.grid(row=1, column=1, pady=5, padx=5)
+        self.password_entry.insert(0, "student123")  # Pre-fill sample password
+        
+        #Login and registration buttons
+        button_frame = ttk.Frame(login_frame)
+        button_frame.grid(row=2, column=0, columnspan=2, pady=10)
+        
+        ttk.Button(button_frame, text="Login", command=self.login).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="Register", command=self.setup_register_frame).pack(side="left", padx=5)
+    
+    def setup_register_frame(self):
+        """Setup the registration frame"""
+        self.clear_window()
+        
+        #Registration title
+        title_label = ttk.Label(self.root, text="Create New Account", font=("Arial", 14, "bold"))
+        title_label.pack(pady=20)
+        
+        #Registration form
+        register_frame = ttk.LabelFrame(self.root, text="Registration", padding=10)
+        register_frame.pack(pady=10, padx=20, fill="x")
+        
+        #Username field
+        ttk.Label(register_frame, text="Username:").grid(row=0, column=0, sticky="w", pady=5)
+        self.reg_username_entry = ttk.Entry(register_frame, width=30)
+        self.reg_username_entry.grid(row=0, column=1, pady=5, padx=5)
+        
+        #Password field
+        ttk.Label(register_frame, text="Password:").grid(row=1, column=0, sticky="w", pady=5)
+        self.reg_password_entry = ttk.Entry(register_frame, width=30, show="*")
+        self.reg_password_entry.grid(row=1, column=1, pady=5, padx=5)
+        
+        #Password confirmation field
+        ttk.Label(register_frame, text="Confirm Password:").grid(row=2, column=0, sticky="w", pady=5)
+        self.reg_confirm_entry = ttk.Entry(register_frame, width=30, show="*")
+        self.reg_confirm_entry.grid(row=2, column=1, pady=5, padx=5)
+        
+        #Registration buttons
+        button_frame = ttk.Frame(register_frame)
+        button_frame.grid(row=3, column=0, columnspan=2, pady=10)
+        
+        ttk.Button(button_frame, text="Create Account", command=self.register_user).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="Back to Login", command=self.setup_login_frame).pack(side="left", padx=5)
+    
+    def setup_main_frame(self):
+        """Setup the main application frame after login"""
+        self.clear_window()
+        
+        #Welcome message
+        welcome_label = ttk.Label(self.root, text=f"Welcome, {self.current_user.username}!", 
+                                 font=("Arial", 14, "bold"))
+        welcome_label.pack(pady=10)
+        
+        #Main menu buttons
+        button_frame = ttk.Frame(self.root)
+        button_frame.pack(pady=20)
+        
+        #GradeTracker Function button
+        ttk.Button(button_frame, text="Add Standard", 
+                  command=self.setup_add_standard_frame, width=20).pack(pady=5)
+        
+        #Function of adding interest for the CareerPlanner and the Frost module
+        ttk.Button(button_frame, text="Add Interest", 
+                  command=self.setup_add_interest_frame, width=20).pack(pady=5)
+        
+        #View summary of the Grade Tracker function
+        ttk.Button(button_frame, text="View Academic Summary", 
+                  command=self.view_summary, width=20).pack(pady=5)
+        
+        #Frost chat function
+        ttk.Button(button_frame, text="Ask Frost", 
+                  command=self.setup_ask_frost_frame, width=20).pack(pady=5)
+        
+        #Logout button
+        ttk.Button(button_frame, text="Logout", 
+                  command=self.logout, width=20).pack(pady=5)
+    
+    def setup_add_standard_frame(self):
+        """Setup frame for adding standards - GradeTracker Function"""
+        self.clear_window()
+        
+        #Page title
+        title_label = ttk.Label(self.root, text="Add New Standard", font=("Arial", 14, "bold"))
+        title_label.pack(pady=10)
+        
+        #Form container
+        form_frame = ttk.LabelFrame(self.root, text="Standard Details", padding=10)
+        form_frame.pack(pady=10, padx=20, fill="x")
+        
+        #Standard title field
+        ttk.Label(form_frame, text="Title:").grid(row=0, column=0, sticky="w", pady=5)
+        self.std_title_entry = ttk.Entry(form_frame, width=40)
+        self.std_title_entry.grid(row=0, column=1, pady=5, padx=5)
+        
+        #Level selection
+        ttk.Label(form_frame, text="Level (1-3):").grid(row=1, column=0, sticky="w", pady=5)
+        self.std_level_combo = ttk.Combobox(form_frame, values=[1, 2, 3], width=37)
+        self.std_level_combo.grid(row=1, column=1, pady=5, padx=5)
+        
+        #Credits selection
+        ttk.Label(form_frame, text="Credits (1-24):").grid(row=2, column=0, sticky="w", pady=5)
+        self.std_credits_combo = ttk.Combobox(form_frame, values=list(range(1, 25)), width=37)
+        self.std_credits_combo.grid(row=2, column=1, pady=5, padx=5)
+        
+        #Grade selection
+        ttk.Label(form_frame, text="Grade:").grid(row=3, column=0, sticky="w", pady=5)
+        self.std_grade_combo = ttk.Combobox(form_frame, values=["E", "M", "A", "N"], width=37)
+        self.std_grade_combo.grid(row=3, column=1, pady=5, padx=5)
+        
+        #Action buttons
+        button_frame = ttk.Frame(form_frame)
+        button_frame.grid(row=4, column=0, columnspan=2, pady=10)
+        
+        ttk.Button(button_frame, text="Add Standard", command=self.add_standard).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="Back to Main", command=self.setup_main_frame).pack(side="left", padx=5)
+    
+    def setup_add_interest_frame(self):
+        """Setup frame for adding interests - Function of adding interest for the CareerPlanner"""
+        self.clear_window()
+        
+        #Page title
+        title_label = ttk.Label(self.root, text="Add Interest", font=("Arial", 14, "bold"))
+        title_label.pack(pady=10)
+        
+        #Form container
+        form_frame = ttk.LabelFrame(self.root, text="Interest Details", padding=10)
+        form_frame.pack(pady=10, padx=20, fill="x")
+        
+        #Interest input field
+        ttk.Label(form_frame, text="Interest/Subject:").grid(row=0, column=0, sticky="w", pady=5)
+        self.interest_entry = ttk.Entry(form_frame, width=40)
+        self.interest_entry.grid(row=0, column=1, pady=5, padx=5)
+        
+        #Action buttons
+        button_frame = ttk.Frame(form_frame)
+        button_frame.grid(row=1, column=0, columnspan=2, pady=10)
+        
+        ttk.Button(button_frame, text="Add Interest", command=self.add_interest).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="Back to Main", command=self.setup_main_frame).pack(side="left", padx=5)
+    
+    def setup_ask_frost_frame(self):
+        """Setup frame for asking Frost questions - Frost chat function"""
+        self.clear_window()
+        
+        #Page title
+        title_label = ttk.Label(self.root, text="Ask Frost", font=("Arial", 14, "bold"))
+        title_label.pack(pady=10)
+        
+        #Instructions
+        info_label = ttk.Label(self.root, text="Ask Frost about careers like Engineering, Medicine, Law, Architecture, or Computer Science")
+        info_label.pack(pady=5)
+        
+        #Question and answer container
+        form_frame = ttk.LabelFrame(self.root, text="Your Question", padding=10)
+        form_frame.pack(pady=10, padx=20, fill="both", expand=True)
+        
+        #Question input field
+        self.question_entry = ttk.Entry(form_frame, width=50)
+        self.question_entry.pack(pady=5, fill="x")
+        self.question_entry.bind("<Return>", lambda e: self.ask_frost())
+        
+        #Answer display area
+        self.answer_text = scrolledtext.ScrolledText(form_frame, width=50, height=10)
+        self.answer_text.pack(pady=5, fill="both", expand=True)
+        
+        #Action buttons
+        button_frame = ttk.Frame(form_frame)
+        button_frame.pack(pady=10)
+        
+        ttk.Button(button_frame, text="Ask Frost", command=self.ask_frost).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="Back to Main", command=self.setup_main_frame).pack(side="left", padx=5)
+    
+    def clear_window(self):
+        """Clear all widgets from the window"""
+        for widget in self.root.winfo_children():
+            widget.destroy()
+    
+    def login(self):
+        """Handle user login"""
+        username = self.username_entry.get().strip()
+        password = self.password_entry.get().strip()
+        
+        user = self.users.get(username)
+        if not user or not user.verify_password(password):
+            messagebox.showerror("Error", "Invalid username or password")
+            return
+        
+        self.current_user = user
+        self.setup_main_frame()
+    
+    def register_user(self):
+        """Register user function"""
+        username = self.reg_username_entry.get().strip()
+        password = self.reg_password_entry.get().strip()
+        confirm = self.reg_confirm_entry.get().strip()
+        
+        if not username or not password:
+            messagebox.showerror("Error", "Username and password are required")
+            return
+        
+        if username in self.users:
+            messagebox.showerror("Error", "Username already exists. Please choose another.")
+            return
+        
+        if password != confirm:
+            messagebox.showerror("Error", "Passwords do not match")
+            return
+        
+        if len(password) < 4:
+            messagebox.showerror("Error", "Password must be at least 4 characters")
+            return
+        
+        self.users[username] = User(username, password)
+        messagebox.showinfo("Success", "Account created successfully!")
+        self.setup_login_frame()
+    
+    def add_standard(self):
+        """Add a new standard - GradeTracker Function"""
+        title = self.std_title_entry.get().strip()
+        level = self.std_level_combo.get().strip()
+        credits = self.std_credits_combo.get().strip()
+        grade = self.std_grade_combo.get().strip().upper()
+        
+        if not all([title, level, credits, grade]):
+            messagebox.showerror("Error", "All fields are required")
+            return
+        
+        try:
+            level = int(level)
+            if level < 1 or level > 3:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Error", "Invalid level. Must be 1, 2, or 3.")
+            return
+        
+        try:
+            credits = int(credits)
+            if credits < 1 or credits > 24:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Error", "Invalid credits. Must be between 1-24.")
+            return
+        
+        if grade not in ['E', 'M', 'A', 'N']:
+            messagebox.showerror("Error", "Invalid grade. Must be E, M, A, or N.")
+            return
+        
+        self.current_user.grade_tracker.add_standard(title, level, credits, grade)
+        messagebox.showinfo("Success", "Standard added successfully!")
+        self.std_title_entry.delete(0, tk.END)
+        self.std_level_combo.set('')
+        self.std_credits_combo.set('')
+        self.std_grade_combo.set('')
+    
+    def add_interest(self):
+        """Add a new interest - Function of adding interest for the CareerPlanner"""
+        interest = self.interest_entry.get().strip()
+        
+        if not interest:
+            messagebox.showerror("Error", "Interest cannot be empty")
+            return
+        
+        self.current_user.career_planner.add_interest(interest)
+        messagebox.showinfo("Success", f"Added '{interest}' to your interests!")
+        self.interest_entry.delete(0, tk.END)
+    
+    def view_summary(self):
+        """Display academic summary - View summary of the Grade Tracker function"""
+        tracker = self.current_user.grade_tracker
+        planner = self.current_user.career_planner
+        
+        self.clear_window()
+        
+        #Page title
+        title_label = ttk.Label(self.root, text="Your Academic Summary", font=("Arial", 14, "bold"))
+        title_label.pack(pady=10)
+        
+        #Create a scrolled text widget for the summary
+        summary_text = scrolledtext.ScrolledText(self.root, width=60, height=20)
+        summary_text.pack(pady=10, padx=20, fill="both", expand=True)
+        
+        #Build summary content
+        content = []
+        content.append(f"Total Credits: {tracker.total_credits()}")
+        content.append(f"Level 1 Credits: {tracker.total_credits(level=1)}")
+        content.append(f"Level 2 Credits: {tracker.total_credits(level=2)}")
+        content.append(f"Level 3 Credits: {tracker.total_credits(level=3)}")
+        content.append("\nCredit Breakdown by Grade:")
+        for grade, credits in tracker.credits_by_grade().items():
+            content.append(f"- {grade}: {credits} credits")
+        
+        content.append("\nYour Interests:")
+        if planner.interests:
+            for interest in planner.interests:
+                content.append(f"- {interest.capitalize()}")
+        else:
+            content.append("No interests added yet")
+        
+        content.append("\nCareer Recommendations:")
+        careers = planner.recommend_careers()
+        for i, career in enumerate(careers, 1):
+            content.append(f"{i}. {career}")
+        
+        #Insert content into text widget
+        summary_text.insert(tk.END, "\n".join(content))
+        summary_text.config(state=tk.DISABLED)  # Make it read-only
+        
+        #Back button
+        ttk.Button(self.root, text="Back to Main", command=self.setup_main_frame).pack(pady=10)
+    
+    def ask_frost(self):
+        """Ask Frost a question - Frost chat function"""
+        question = self.question_entry.get().strip()
+        if not question:
+            messagebox.showwarning("Warning", "Please enter a question")
+            return
+        
+        answer = self.frost.answer(question)
+        
+        #Clear previous answer and insert new one
+        self.answer_text.config(state=tk.NORMAL)
+        self.answer_text.delete(1.0, tk.END)
+        self.answer_text.insert(tk.END, f"Q: {question}\n\nFrost says: {answer}")
+        self.answer_text.config(state=tk.DISABLED)
+        
+        #Clear question entry
+        self.question_entry.delete(0, tk.END)
+    
+    def logout(self):
+        """Handle user logout"""
+        self.current_user = None
+        self.setup_login_frame()
+    
+    def run(self):
+        """Start of programme - Start the application"""
+        self.root.mainloop()
+
+
+#Run Gradus
+if __name__ == "__main__":
+    app = GradusAppGUI()
+    app.run()
